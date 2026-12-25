@@ -11,7 +11,7 @@ is right and this file is stale.
 | Name | Enum (`my_button_id_t`) | Notes |
 |---|---|---|
 | Encoder turn | - | 2 raw quadrature ticks = 1 step. Polled at 50 Hz |
-| Encoder click | `MY_BUTTON_ENC` | Acts on press. There is no encoder long-press gesture |
+| Encoder click | `MY_BUTTON_ENCODER` | Acts on press. There is no encoder long-press gesture |
 | Button 0 | `MY_BUTTON_0` | Tap = `SINGLE_CLICK`, hold = `LONG_PRESS_START` |
 | Button 1 | `MY_BUTTON_1` | Hold modifier (acts on press, released on release), or a press action in some views |
 | Button 2 | `MY_BUTTON_2` | Same as button 1 |
@@ -53,6 +53,10 @@ Screens are changed only through the Menu.
 A SHIFT chord is latched on its digit's press and swallows the rest of that
 press, so the button's own tap/hold gesture never fires. A chord whose
 preconditions are not met does nothing.
+
+Release to patch and the source flip need SHIFT so that a stray press cannot
+trigger them. Both commit the open editor first, so Button 0 (hold) does not undo
+them.
 
 ## Hint strip
 
@@ -106,7 +110,7 @@ the track plays a wavetable patch.
 | Input | Action |
 |---|---|
 | Encoder turn, navigating | Move to the next / previous field (wraps) |
-| Encoder click | On Prev: toggle it. On any other field: enter or leave adjust mode |
+| Encoder click | On Prev: toggle it. On Ratchet: open the Ratchet grid. On any other field: enter or leave adjust mode |
 | Encoder turn, adjusting | Change the value |
 | Button 0 (tap or hold), Button 3 (tap), SHIFT + Button 2 | Close (there is no discard) |
 
@@ -114,16 +118,36 @@ the track plays a wavetable patch.
 |---|---|---|
 | Pitch | 1 semitone | +/- `SEQ_STEP_PITCH_OFS_MAX` |
 | Prob | 5 % | 0..100 |
-| Ratchet | 1 | 1..`SEQ_MAX_RATCHET` |
-| Every | 1 | 1..`SEQ_STEP_EVERY_MAX`; 1 = every loop |
+| Ratchet | - | shows the hit count; edited in the Ratchet grid |
+| Every | 1 | 1..`SEQ_STEP_EVERY_N_LOOPS_MAX`; 1 = every loop |
 | Prev | toggle | OFF / ON |
-| Vel | 5 points | +/- `SEQ_STEP_VEL_ADJ_MAX` |
-| Nudge | 1 tick | +/- `SEQ_STEP_NUDGE_MAX` |
-| Taper | 5 % | +/- `SEQ_STEP_TAPER_MAX`, per ratchet sub-hit |
+| Vel | 5 points | +/- `SEQ_STEP_VEL_ADJ_PCT_MAX` |
+| Nudge | 1 tick | +/- `SEQ_STEP_NUDGE_TICKS_MAX` |
+| Taper | 5 % | +/- `SEQ_STEP_TAPER_PCT_MAX`, per ratchet sub-hit |
 | FRM | 1 frame | `--` (no lock), then 0..63: the wavetable frame this step plays, overriding the Layer page's Frame; ratchet sub-hits share it |
 
 Every and Prev are independent conditions; both must hold for the step to
 fire.
+
+## Ratchet grid
+
+Opened from Step Trig's Ratchet field, for the same step. Columns are the 12
+sequencer ticks between this step and the next, rows a pitch offset of +/-3
+semitones. Up to `SEQ_MAX_RATCHET` hits, at least `SEQ_RATCHET_HIT_MIN_GAP_TICKS` columns
+apart. A saved ratchet count shows as that many evenly spaced hits. Each cell
+shows its state: outline = free, filled = hit, dotted = a hit a chord step
+drops to stay within its event budget, empty = blocked (an add there would be
+refused). A refused edit flashes the cursor column.
+
+| Input | Action |
+|---|---|
+| Encoder turn | Move the column cursor (stops at the ends) |
+| SHIFT + turn | Pitch of the hit under the cursor, 1 semitone per detent |
+| Encoder click, SHOULDER (press) | Add a hit at pitch 0, or remove the hit under the cursor; the last hit stays |
+| Button 0 (tap or hold), Button 3 (tap) | Back to Step Trig |
+| SHIFT + Button 2 | Close both |
+
+Edits apply at once; there is no discard.
 
 ## Menu
 
@@ -420,7 +444,7 @@ spawner and a jackpot cell above it, so ON plays at once.
 | SHIFT + Button 0 (press / hold) | Reroll the seed / freeze or unfreeze it, on the release |
 | SHIFT + Button 1 | The ADSR editor on the focused synth; Button 3 cycles to EG1, filter, LFO, LFO2 and DIST as on every instrument |
 | SHIFT + Button 3 | The Layer page's DROP or SUB entry, the focused synth's own: Level, Key, Mute, Solo, ClrSolo, Unison, Gate, Glide |
-| SHIFT + Button 2 | Cursor on a segment: open its popup, titled with the cell (`SEG C<col> R<row>`, row 1 at the top). Pitch: semitones added to the row's note, 1 per detent, +/- `SEQ_STEP_PITCH_OFS_MAX`. Vel: points added to the hit's velocity, 5 per detent, +/- `SEQ_STEP_VEL_ADJ_MAX` (the sum stays within 0..100 %, so a low enough value silences the hit). Turn, click and close as in the Step Trig popup: Button 0 (tap or hold), Button 3 (tap) or SHIFT + Button 2 close it. It closes on its own when the segment goes |
+| SHIFT + Button 2 | Cursor on a segment: open its popup, titled with the cell (`SEG C<col> R<row>`, row 1 at the top). Pitch: semitones added to the row's note, 1 per detent, +/- `SEQ_STEP_PITCH_OFS_MAX`. Vel: points added to the hit's velocity, 5 per detent, +/- `SEQ_STEP_VEL_ADJ_PCT_MAX` (the sum stays within 0..100 %, so a low enough value silences the hit). Turn, click and close as in the Step Trig popup: Button 0 (tap or hold), Button 3 (tap) or SHIFT + Button 2 close it. It closes on its own when the segment goes |
 
 ## Drone screen
 
